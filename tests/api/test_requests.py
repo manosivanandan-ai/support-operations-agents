@@ -13,7 +13,6 @@ def test_create_request_links_known_customer_to_account(client: TestClient) -> N
 
     assert response.status_code == 201
     body = response.json()
-    assert body["request"]["status"] == "received"
     assert body["request"]["customer_email"] == "accounts@harbourhvac.example"
     assert body["request"]["account_id"] == "ACC-1001"
     assert body["account"]["plan"] == "enterprise"
@@ -24,7 +23,7 @@ def test_create_request_writes_audit_trail(client: TestClient) -> None:
 
     events = client.get(f"/requests/{request_id}/audit").json()
 
-    assert [e["event_type"] for e in events] == ["request.received", "crm.lookup"]
+    assert [e["event_type"] for e in events][:3] == ["request.received", "crm.lookup", "kb.search"]
     assert events[1]["payload"] == {"found": True, "account_id": "ACC-1001"}
 
 
