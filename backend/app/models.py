@@ -85,7 +85,11 @@ class SupportRequest(Base):
     body: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(30), default="received")
     account_id: Mapped[str | None] = mapped_column(ForeignKey("crm_accounts.id"))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # clock_timestamp() is the moment of the insert. now() is the start of the transaction,
+    # so two requests saved in one transaction would get the same time and sort randomly.
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.clock_timestamp()
+    )
 
 
 class AuditEvent(Base):
@@ -135,7 +139,9 @@ class Approval(Base):
     status: Mapped[str] = mapped_column(String(20), default="pending")  # pending|approved|rejected
     decided_by: Mapped[str | None] = mapped_column(String(100))
     decision_note: Mapped[str | None] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.clock_timestamp()
+    )
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
