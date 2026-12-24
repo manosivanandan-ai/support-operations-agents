@@ -25,6 +25,8 @@ services:
       APP_ENV: development
       REFUND_AUTO_APPROVE_LIMIT_USD: "250"
       PILOT_MODE: "true"
+      TRIAGE_MODE: ${TRIAGE_MODE:-offline}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ports:
       - "8000:8000"
     depends_on:
