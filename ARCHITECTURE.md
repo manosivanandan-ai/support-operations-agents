@@ -67,6 +67,7 @@ Incoming request → API → Orchestrator ─┬─ Knowledge search
 | Billing tool | Mock billing system that issues refunds, with idempotency keys and failure injection | `backend/app/integrations/billing.py` | **Built** (mock) |
 | Action executor | Carries out an allowed action; retries temporary errors with backoff, hands permanent ones to a human | `backend/app/services/executor.py` | **Built** |
 | Agent console | Queue, request story (account, triage, evidence, draft, audit timeline), approve/reject; plain HTML and JavaScript served by the API at `/console` | `frontend/console/` | **Built** |
+| Guided demo | One tab per common case; runs it for real, then explains each of the 8 stages from the request's audit log | `frontend/console/tour.js` | **Built** |
 | Evals | Labelled cases and a runner that scores triage, retrieval, routing and unsafe actions | `evals/` | **Built** (12 cases) |
 
 `integrations/` lives inside `backend/app/` rather than at the repo root so it can be imported as part of the app package.
