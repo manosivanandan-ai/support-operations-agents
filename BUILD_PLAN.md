@@ -33,12 +33,12 @@ Each one is small, has a clear "done", and gives you something to say in an inte
 
 | # | Exercise | Done when | Time |
 |---|---|---|---|
-| 1 | **Past-due credit rule.** In `policy/risk.py`, credits (not refunds) on an account with status `past_due` always need the billing lead. Add `account_status` to `ProposedAction` and pass it from the orchestrator. | New unit test passes; all 52 old tests still pass | ~1 hour |
+| 1 | **Past-due credit rule.** In `policy/risk.py`, credits (not refunds) on an account with status `past_due` always need the billing lead. Add `account_status` to `ProposedAction` and pass it from the orchestrator. | New unit test passes; all 61 old tests still pass | ~1 hour |
 | 2 | **CRM outage.** If the CRM lookup raises an error, the request should go to a human, not return a 500. Copy how billing failures are handled. | A test with a CRM that raises shows status `needs_human` | ~1 hour |
 | 3 | **20 new eval cases.** Write them in `evals/triage_cases.jsonl` from your own support experience, without reading `OfflineTriager`'s rules. Mixed requests, angry tone, vague amounts. | `run_evals` runs on 32 cases; you can explain each miss | ~2 hours |
 | 4 | **Claude vs rules.** Run the evals with `TRIAGE_MODE=claude` and fill in the Claude column in the README. | Both columns filled, plus two sentences on what you learned | ~30 min, ~$1 |
 | 5 | **Prompt v2.** Change one thing in the prompt, bump `TRIAGE_PROMPT_VERSION`, run the evals, keep it only if it's better. Record the result in DECISIONS.md. | A before/after table | ~1 hour |
-| 6 | **List endpoint.** `GET /requests?status=awaiting_approval`, newest first. The console will need it. | API test passes | ~1 hour |
+| 6 | **Show why a request needs a human.** In the console, when a request's status is "Needs a human", show the reason from its `routed.human` audit event under the title. | You can see the reason for the legal-threat sample | ~1 hour |
 
 ---
 
@@ -52,15 +52,14 @@ Each one is small, has a clear "done", and gives you something to say in an inte
 
 | Piece | Who |
 |---|---|
-| Small web UI: the queue, and for each request the draft, the evidence, the proposed action and approve/reject buttons | Pair build (Lovable or Cursor is fine) |
-| Audit timeline view | Pair build |
+| Agent console: queue, request story, audit timeline, approve/reject (done) | Pair build |
+| Hosted demo on Render + Neon (`render.yaml`, README section 9) | Pair build, after you create the two free accounts |
 | A 3-minute demo video: one $49 refund that runs, one $900 refund that waits for the billing lead | **You build**: this is your interview story |
 
 ## v0.5 Shipping
 
 | Piece | Who |
 |---|---|
-| Deploy to Render or Railway with managed Postgres and secrets | Pair build |
 | Offline evals in CI, failing the build on any unsafe action | **You build** |
 | Go through the roadmap's readiness scorecard and fix the gaps | **You build** |
 
