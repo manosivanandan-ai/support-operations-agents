@@ -108,6 +108,17 @@ class ApprovalOut(BaseModel):
     decided_at: datetime | None
 
 
+class SupportRequestSummary(BaseModel):
+    id: uuid.UUID
+    channel: str
+    customer_email: str
+    subject: str
+    status: str
+    category: str | None
+    proposed_action: str | None
+    created_at: datetime
+
+
 class SupportRequestDetail(BaseModel):
     request: SupportRequestOut
     account: AccountOut | None

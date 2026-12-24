@@ -2,7 +2,7 @@
 
 An AI support operations system for a B2B SaaS support team. It receives a customer request, gathers context from the CRM and the knowledge base, has Claude propose an action and a reply, lets low-risk actions run, routes risky ones (large refunds, Enterprise downgrades, data requests) to the right person for approval, and records every step in an audit log.
 
-> **Status: v0.2, end-to-end flow working.** Request → CRM lookup → knowledge search → triage (Claude, or offline rules) → risk policy → execute, wait for approval, or hand to a human → audit trail. 52 automated tests and a 12-case eval set. The agent console and hosted demo are next. See [BUILD_PLAN.md](BUILD_PLAN.md).
+> **Status: v0.3, end-to-end flow plus an agent console.** Request → CRM lookup → knowledge search → triage (Claude, or offline rules) → risk policy → execute, wait for approval, or hand to a human → audit trail, all visible in a small web console. 61 automated tests and a 12-case eval set. A hosted demo is next. See [BUILD_PLAN.md](BUILD_PLAN.md).
 >
 > The customer, accounts and data are **fictional**.
 
@@ -30,7 +30,14 @@ Read the request → search the knowledge base → open the CRM → check billin
 
 ## 4. Demo
 
-*A short video is planned (v0.4).* Until then, the API walkthrough in section 9 shows a $49 refund that runs on its own and a $900 refund that waits for the billing lead.
+Run the app (section 9) and open <http://localhost:8000>. The **agent console** shows:
+
+- **Send a customer request**, with one-click samples for each route: a $49 refund that runs on its own, a $900 refund that waits for the billing lead, an Enterprise downgrade that waits for the CSM, a legal threat that goes straight to a human.
+- **The queue**, filtered by status.
+- **Each request's story**: the customer's account, what triage proposed and why, the evidence it used, the draft reply, and the full audit timeline.
+- **Approvals**: switch "Acting as" to the named role to approve or reject. Any other role gets a clear refusal from the server.
+
+A hosted demo and a short video are planned.
 
 ## 5. Architecture
 
@@ -140,13 +147,21 @@ uv sync
 export PYTHONPATH=backend:.
 uv run python -m scripts.init_db                 # tables + seed data
 uv run uvicorn app.main:app --reload             # the API
-uv run pytest                                    # 52 tests
+uv run pytest                                    # 61 tests
 uv run ruff check . && uv run ruff format --check . && uv run mypy
 uv run python -m evals.run_evals                 # offline baseline
 TRIAGE_MODE=claude uv run python -m evals.run_evals   # needs an API key; ~$0.30 for 12 cases
 ```
 
-Hosted deployment (Render or Railway) is planned for v0.5.
+### Host the public demo (free)
+
+The demo runs on two free plans: the app as a Docker web service on [Render](https://render.com/docs/free) and the database on [Neon](https://neon.com/docs/introduction/free-plan). Render's free database is deleted after 30 days, so it isn't used.
+
+1. Create a Neon project and copy its connection string.
+2. In Render, create a **Blueprint** from this repository; `render.yaml` describes the service. Paste the Neon connection string when Render asks for `DATABASE_URL`.
+3. Open the service URL. Tables and seed data are created on start; `DEMO_MODE=true` adds a "Clear the demo" button.
+
+Trade-offs: the free Render service sleeps after 15 minutes without traffic and takes about a minute to wake. The hosted demo uses the offline triager, so it costs nothing to run and needs no API key.
 
 ## 10. Future improvements
 
@@ -154,7 +169,7 @@ Hosted deployment (Render or Railway) is planned for v0.5.
 - Grow the eval set to 40 cases and run it against Claude; then try a cheaper model for triage.
 - Hybrid retrieval (pgvector + full-text), kept only if the evals improve.
 - Alembic migrations instead of creating tables on start.
-- Agent console (queue, draft, evidence, approve/reject) and a demo video.
+- A hosted demo and a short demo video.
 - Real authentication; today the approver's role comes from a request header.
 - Hosted demo, metrics, and a small eval run on every pull request.
 
@@ -171,10 +186,11 @@ Hosted deployment (Render or Railway) is planned for v0.5.
 │   ├── integrations/     CRM and billing clients (mocks)
 │   ├── services/         knowledge search, audit log, action executor
 │   └── routers/          HTTP endpoints, including the approval queue
+├── frontend/console/     the agent console: plain HTML, CSS and JavaScript, no build step
 ├── data/seed/            fictional CRM records and knowledge articles
 ├── evals/                eval cases, runner, latest reports
 ├── tests/                unit and API tests
 ├── scripts/init_db.py    create tables and load seed data
-├── Dockerfile, docker-compose.yml, docker/db/init.sql
+├── Dockerfile, docker-compose.yml, docker/db/init.sql, render.yaml
 └── .github/workflows/ci.yml
 ```

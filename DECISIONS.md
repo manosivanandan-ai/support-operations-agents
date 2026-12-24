@@ -129,14 +129,37 @@ The billing tool follows the same pattern (`BillingClient`, `MockBilling`). A re
 
 ---
 
-## 10. Smaller engineering choices
+## 10. Console in plain HTML and JavaScript, served by the API
+
+**Choice.** The agent console is three static files (`index.html`, `styles.css`, `app.js`) that FastAPI serves at `/console`. No React, no build step.
+
+**Why.** The console exists to show the workflow, not to be a product UI. One container runs everything, so the demo deploys as a single free service. All text from the API goes in with `textContent`, so a customer's message can never inject HTML.
+
+**Revisit when** the console needs real state handling (many screens, live updates, sign-in). Then React or Next.js, as the roadmap suggests.
+
+---
+
+## 11. Hosting: Render's free web service plus Neon's free Postgres
+
+**Choice.** The public demo runs the Docker image on Render's free plan, with the database on Neon's free plan.
+
+**Considered.** Render's own free Postgres (deleted after 30 days); Railway (app and database in one place, $5 of free usage a month, apps sleep when idle); Fly.io (pay as you go).
+
+**Why.** Both free plans have no end date, so a recruiter can open the demo months from now. The image is the same one CI builds.
+
+**Cost.** The free Render service sleeps after 15 minutes idle and takes about a minute to wake, which is fine for a portfolio link and would not be for real users.
+
+---
+
+## 12. Smaller engineering choices
 
 | Choice | Reason |
 |---|---|
 | FastAPI with synchronous SQLAlchemy | Input validation and API docs for free; sync code is easier to read and debug at this volume. |
 | Pydantic schemas for every input and output | Bad input gets a clear 422 error before it reaches the database. |
 | Tests run on real Postgres, each test rolled back | Tests exercise the same features production uses; rollback keeps tests independent. |
-| Tables created from models for now; Alembic migrations next | Fast start now, versioned schema changes before the schema starts changing often. |
+| Tables created from models for now; Alembic migrations next |
+| Hosted `postgres://` URLs rewritten to `postgresql+psycopg://` in settings | Neon, Render and Railway all hand out the short form; the app accepts it as is. | Fast start now, versioned schema changes before the schema starts changing often. |
 | `uv` for dependencies, with a lockfile | Reproducible installs locally, in CI and in Docker. |
 | Ruff for lint and format, mypy in strict mode | One fast tool for style; types catch mistakes in a codebase that will grow. |
 | Settings from environment variables, `.env.example` committed | No secrets in the repo; the same image runs in every environment. |

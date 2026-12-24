@@ -1,0 +1,22 @@
+# Render Blueprint for the public demo: one Docker web service on the free plan.
+# The database lives on Neon's free plan; paste its connection string into DATABASE_URL
+# when Render asks for it. See README, section 9.
+services:
+  - type: web
+    name: support-operations-agent
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_ENV
+        value: demo
+      - key: DEMO_MODE
+        value: "true"
+      - key: TRIAGE_MODE
+        value: offline
+      - key: PILOT_MODE
+        value: "true"
+      - key: REFUND_AUTO_APPROVE_LIMIT_USD
+        value: "250"

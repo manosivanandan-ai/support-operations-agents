@@ -66,7 +66,7 @@ Incoming request → API → Orchestrator ─┬─ Knowledge search
 | Approval queue | Pending approvals, approve/reject endpoint, server-side role check, row lock so a decision happens once | `backend/app/routers/approvals.py` | **Built** (demo auth via header) |
 | Billing tool | Mock billing system that issues refunds, with idempotency keys and failure injection | `backend/app/integrations/billing.py` | **Built** (mock) |
 | Action executor | Carries out an allowed action; retries temporary errors with backoff, hands permanent ones to a human | `backend/app/services/executor.py` | **Built** |
-| Agent console | Small web UI: queue, draft, evidence, approve/reject | `frontend/` | Planned v0.4 |
+| Agent console | Queue, request story (account, triage, evidence, draft, audit timeline), approve/reject; plain HTML and JavaScript served by the API at `/console` | `frontend/console/` | **Built** |
 | Evals | Labelled cases and a runner that scores triage, retrieval, routing and unsafe actions | `evals/` | **Built** (12 cases) |
 
 `integrations/` lives inside `backend/app/` rather than at the repo root so it can be imported as part of the app package.
