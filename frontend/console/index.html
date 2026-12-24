@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fieldlight Support Console</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Fieldlight Support Console</h1>
+      <p class="sub">Demo of the support operations agent. Fieldlight and all data here are fictional.</p>
+    </div>
+    <label class="role">
+      Acting as
+      <select id="role">
+        <option value="support_agent">Support agent</option>
+        <option value="billing_lead">Billing lead</option>
+        <option value="csm">Customer success manager</option>
+        <option value="tier2_specialist">Tier-2 specialist</option>
+        <option value="compliance">Compliance</option>
+        <option value="finance_manager">Finance manager</option>
+      </select>
+    </label>
+  </header>
+
+  <main class="layout">
+    <section class="column left">
+      <div class="card">
+        <h2>Send a customer request</h2>
+        <p class="hint">Pick a sample to see each route, or write your own.</p>
+        <div class="samples" id="samples"></div>
+        <form id="new-request">
+          <label>From
+            <select name="customer_email" id="customer-email"></select>
+          </label>
+          <label>Subject <input name="subject" required maxlength="300"></label>
+          <label>Message <textarea name="body" rows="4" required maxlength="20000"></textarea></label>
+          <button type="submit" class="primary">Send request</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="queue-head">
+          <h2>Queue</h2>
+          <button id="refresh" class="link">Refresh</button>
+        </div>
+        <div class="tabs" id="tabs">
+          <button data-status="" class="active">All</button>
+          <button data-status="awaiting_approval">Awaiting approval</button>
+          <button data-status="ready_for_agent">Ready for agent</button>
+          <button data-status="needs_human">Needs a human</button>
+        </div>
+        <ul id="queue" class="queue"></ul>
+        <button id="reset" class="link danger" hidden>Clear the demo</button>
+      </div>
+    </section>
+
+    <section class="column right">
+      <div id="detail" class="card empty">Pick a request from the queue to see what the agent did and why.</div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -18,6 +18,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY backend ./backend
 COPY scripts ./scripts
 COPY data ./data
+COPY frontend ./frontend
 
 # Run as a non-root user.
 RUN useradd --create-home appuser
@@ -25,6 +26,7 @@ USER appuser
 
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=3s --retries=5 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"
+    CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://localhost:{os.environ.get(\"PORT\", \"8000\")}/health')"
 
-CMD ["sh", "-c", "python -m scripts.init_db && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+# Hosting platforms pass the port to listen on in $PORT; locally it defaults to 8000.
+CMD ["sh", "-c", "python -m scripts.init_db && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
