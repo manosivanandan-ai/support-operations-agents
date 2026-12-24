@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from app.config import get_settings
-from app.policy.risk import PolicyLimits, ProposedAction, evaluate
+from app.policy.risk import ProposedAction, evaluate
 from app.schemas import ProposedActionIn, RiskDecisionOut
 
 router = APIRouter(prefix="/policy", tags=["policy"])
@@ -10,11 +10,7 @@ router = APIRouter(prefix="/policy", tags=["policy"])
 @router.post("/evaluate", response_model=RiskDecisionOut)
 def evaluate_action(action: ProposedActionIn) -> RiskDecisionOut:
     """Ask the risk policy what would happen to a proposed action. Changes nothing."""
-    settings = get_settings()
-    limits = PolicyLimits(
-        refund_auto_approve_limit_usd=settings.refund_auto_approve_limit_usd,
-        pilot_mode=settings.pilot_mode,
-    )
+    limits = get_settings().policy_limits()
     decision = evaluate(
         ProposedAction(
             action_type=action.action_type,

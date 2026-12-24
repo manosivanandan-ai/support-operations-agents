@@ -58,29 +58,33 @@ Incoming request → API → Orchestrator ─┬─ Knowledge search
 | Request store | Saves each request with channel, sender and linked account | `models.SupportRequest` | **Built** |
 | CRM client | One interface (`CRMClient`) with two methods; mock implementation reads seeded Postgres tables | `backend/app/integrations/crm.py` | **Built** (mock) |
 | Knowledge search | Postgres full-text search with ranking and highlighted snippets; falls back to "any word" matching for long messages | `backend/app/services/knowledge.py` | **Built** |
-| Vector search | Embeddings stored in pgvector, combined with full-text ("hybrid") | same module | Planned v0.2 |
+| Vector search | Embeddings stored in pgvector, combined with full-text ("hybrid") | same module | Planned |
 | Risk policy | Decides low / high / blocked and the approver role for any proposed action | `backend/app/policy/risk.py` | **Built** |
 | Audit log | Append-only events, written in the same transaction as the change they describe | `backend/app/services/audit.py` | **Built** |
-| Orchestrator | Runs the steps for a request in a fixed order and records each one | `backend/app/agent/` | Planned v0.2 |
-| LLM triage | Claude returns category, proposed action and draft reply as validated JSON | `backend/app/agent/` | Planned v0.2 |
-| Approval queue | Pending approvals, approve/reject endpoints, role checks | `backend/app/routers/approvals.py` | Planned v0.3 |
-| Action executor | Calls the integration to carry out an approved or low-risk action, with timeout and retry | `backend/app/integrations/` | Planned v0.3 |
+| Orchestrator | Runs the steps for a request in a fixed order and records each one | `backend/app/agent/orchestrator.py` | **Built** |
+| Triage | Claude returns category, proposed action and draft reply as validated JSON; offline keyword rules do the same with no API key | `backend/app/agent/triage.py` | **Built** |
+| Approval queue | Pending approvals, approve/reject endpoint, server-side role check, row lock so a decision happens once | `backend/app/routers/approvals.py` | **Built** (demo auth via header) |
+| Billing tool | Mock billing system that issues refunds, with idempotency keys and failure injection | `backend/app/integrations/billing.py` | **Built** (mock) |
+| Action executor | Carries out an allowed action; retries temporary errors with backoff, hands permanent ones to a human | `backend/app/services/executor.py` | **Built** |
 | Agent console | Small web UI: queue, draft, evidence, approve/reject | `frontend/` | Planned v0.4 |
-| Evals | Labelled cases and a runner that scores triage, retrieval and routing | `evals/` | Planned v0.2 |
+| Evals | Labelled cases and a runner that scores triage, retrieval, routing and unsafe actions | `evals/` | **Built** (12 cases) |
 
 `integrations/` lives inside `backend/app/` rather than at the repo root so it can be imported as part of the app package.
 
 ## Request lifecycle (target)
 
-1. **Receive** (*Built*). `POST /requests` validates the payload and stores it. Audit: `request.received`.
-2. **Identify the customer** (*Built*). Look up the sender's email in the CRM and link the account. Audit: `crm.lookup`.
-3. **Retrieve evidence** (*Built as an endpoint, wired into the flow in v0.2*). Search the knowledge base with the request text; keep the top articles and their scores. Audit: `kb.search`.
-4. **Triage with Claude** (v0.2). Send the request, the account summary (plan, status, region; no contact details) and the evidence. Claude returns a validated object: category, confidence, proposed action, amount if any, the article slugs it relied on, and a draft reply. Audit: `llm.triage` with model, tokens, latency and prompt version.
-5. **Apply the risk policy** (*Built as a module, wired in v0.2*). The proposed action goes to `policy.evaluate`. Audit: `policy.decision`.
-6. **Route** (v0.3). Low risk: execute. High risk: create a pending approval for the named role. Blocked: hand to a human with the reason.
-7. **Approve or reject** (v0.3). A person with the right role decides. Audit: `approval.decided` with who and why.
-8. **Execute** (v0.3). Call the integration with a timeout and retries; record the result or the error. Audit: `action.executed` or `action.failed`.
-9. **Hand back** (v0.3). The agent sees the draft, the evidence and the trail, edits if needed, and sends from the helpdesk.
+All steps below are **Built**; `backend/app/agent/orchestrator.py` runs them in this order.
+
+1. **Receive.** `POST /requests` validates the payload and stores it. Audit: `request.received`.
+2. **Identify the customer.** Look up the sender's email in the CRM and link the account. Audit: `crm.lookup`.
+3. **Retrieve evidence.** Search the knowledge base with the request text; keep the top 3 articles and their scores. Audit: `kb.search`.
+4. **Triage.** Send the request, the account summary (plan, status, region; no contact details) and the evidence. The triager returns a validated object: category, confidence, proposed action, amount if any, the article slugs it relied on, whether a human is needed, and a draft reply. Audit: `triage.completed` (or `triage.failed`) with model, tokens, latency and prompt version.
+5. **Check the evidence.** Any article slug the model cites that wasn't retrieved is dropped. Audit: `triage.unknown_evidence`.
+6. **Apply the risk policy.** The proposed action goes to `policy.evaluate`. Audit: `policy.decision`.
+7. **Route.** Low risk: execute. High risk: create a pending approval for the named role (`approval.requested`). Blocked, triage failed, a human asked for, or an account action with no account found: hand to a human (`routed.human`).
+8. **Approve or reject.** A person with the right role decides through `POST /approvals/{id}/decision`. Audit: `approval.decided` with who and why.
+9. **Execute.** Call the integration with retries for temporary errors and an idempotency key so a retry never refunds twice. Audit: `action.executed`, `action.no_change` (reply only), `action.handoff` (prepared for an agent) or `action.failed`.
+10. **Hand back.** Status `ready_for_agent`: the agent sees the draft, the evidence and the trail, edits if needed, and sends from the helpdesk.
 
 ## Data model
 
@@ -99,7 +103,9 @@ crm_contacts (mock CRM)             id (uuid), channel, customer_email,
                                       event_type, actor, payload (JSONB), created_at
 ```
 
-Planned tables: `kb_chunks` with an `embedding vector(...)` column (v0.2), `triage_results` (v0.2), `approvals` (v0.3).
+Also built: `triage_results` (one per request: triager, model, prompt version, result, tokens, latency), `approvals` (action, approver role, status, who decided and when) and `billing_refunds` (the mock billing system, unique idempotency key).
+
+Planned: `kb_chunks` with an `embedding vector(...)` column for hybrid search.
 
 ## Boundaries that matter
 

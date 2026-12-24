@@ -14,6 +14,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     Numeric,
     String,
     Text,
@@ -99,4 +100,54 @@ class AuditEvent(Base):
     event_type: Mapped[str] = mapped_column(String(50))
     actor: Mapped[str] = mapped_column(String(100))  # "system", "agent:<name>", "llm:<model>"
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class TriageRecord(Base):
+    """What the triage step (Claude or the offline rules) returned for a request."""
+
+    __tablename__ = "triage_results"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    request_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("support_requests.id"), unique=True, index=True
+    )
+    triager: Mapped[str] = mapped_column(String(50))  # "claude" | "offline"
+    model: Mapped[str | None] = mapped_column(String(100))
+    prompt_version: Mapped[str] = mapped_column(String(50))
+    result: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    input_tokens: Mapped[int | None] = mapped_column(Integer)
+    output_tokens: Mapped[int | None] = mapped_column(Integer)
+    latency_ms: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Approval(Base):
+    """A high-risk action waiting for (or decided by) the person the risk policy named."""
+
+    __tablename__ = "approvals"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    request_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("support_requests.id"), index=True)
+    action: Mapped[dict[str, Any]] = mapped_column(JSONB)  # the proposed action, as JSON
+    approver_role: Mapped[str] = mapped_column(String(50), index=True)
+    reasons: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending|approved|rejected
+    decided_by: Mapped[str | None] = mapped_column(String(100))
+    decision_note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class MockRefund(Base):
+    """Refunds 'issued' by the mock billing system (stands in for Stripe, Chargebee, ...)."""
+
+    __tablename__ = "billing_refunds"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    account_id: Mapped[str] = mapped_column(ForeignKey("crm_accounts.id"))
+    amount_usd: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    reason: Mapped[str] = mapped_column(Text)
+    # The same key always returns the same refund, so a retry can never refund twice.
+    idempotency_key: Mapped[str] = mapped_column(String(100), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

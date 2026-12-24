@@ -81,3 +81,41 @@ class RiskDecisionOut(BaseModel):
     requires_approval: bool
     approver_role: str | None
     reasons: list[str]
+
+
+class TriageOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    triager: str
+    model: str | None
+    prompt_version: str
+    result: dict[str, Any]
+    latency_ms: int
+
+
+class ApprovalOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    request_id: uuid.UUID
+    action: dict[str, Any]
+    approver_role: str
+    reasons: list[str]
+    status: str
+    decided_by: str | None
+    decision_note: str | None
+    created_at: datetime
+    decided_at: datetime | None
+
+
+class SupportRequestDetail(BaseModel):
+    request: SupportRequestOut
+    account: AccountOut | None
+    triage: TriageOut | None
+    approvals: list[ApprovalOut]
+
+
+class ApprovalDecisionIn(BaseModel):
+    decision: Literal["approve", "reject"]
+    decided_by: str = Field(min_length=1, max_length=100)
+    note: str | None = Field(default=None, max_length=2000)

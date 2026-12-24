@@ -15,7 +15,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session
 
+from app.agent.triage import OfflineTriager, Triager
 from app.db import Base, get_session
+from app.deps import get_billing, get_triager
+from app.integrations.billing import MockBilling
 from app.main import create_app
 from scripts.init_db import seed
 
@@ -50,8 +53,21 @@ def db_session(engine: Engine) -> Iterator[Session]:
 
 
 @pytest.fixture
-def client(db_session: Session) -> Iterator[TestClient]:
+def triager() -> Triager:
+    """The triager the app uses in a test. Tests that need a specific answer override it."""
+    return OfflineTriager()
+
+
+@pytest.fixture
+def billing(db_session: Session) -> MockBilling:
+    return MockBilling(db_session)
+
+
+@pytest.fixture
+def client(db_session: Session, triager: Triager, billing: MockBilling) -> Iterator[TestClient]:
     app = create_app()
     app.dependency_overrides[get_session] = lambda: db_session
+    app.dependency_overrides[get_triager] = lambda: triager
+    app.dependency_overrides[get_billing] = lambda: billing
     with TestClient(app) as test_client:
         yield test_client
