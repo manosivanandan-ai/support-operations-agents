@@ -3,7 +3,7 @@
 from decimal import Decimal
 from functools import lru_cache
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.policy.risk import PolicyLimits
@@ -34,6 +34,17 @@ class Settings(BaseSettings):
             if url.startswith(prefix):
                 return "postgresql+psycopg://" + url.removeprefix(prefix)
         return url
+
+    @model_validator(mode="after")
+    def demo_needs_a_real_database(self) -> "Settings":
+        """In a hosted demo, a missing DATABASE_URL means the default (localhost) would be used.
+        Stop at start-up with a clear message instead of failing later on a refused connection."""
+        if self.demo_mode and "database_url" not in self.model_fields_set:
+            raise ValueError(
+                "DEMO_MODE is on but DATABASE_URL is not set, so the app would try a database "
+                "on localhost. Set DATABASE_URL to the hosted database's connection string."
+            )
+        return self
 
     def policy_limits(self) -> "PolicyLimits":
         return PolicyLimits(

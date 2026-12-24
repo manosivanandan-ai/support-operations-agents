@@ -39,6 +39,7 @@ def test_console_is_served(client: TestClient) -> None:
     assert response.status_code == 200
     assert "Fieldlight Support Console" in response.text
     assert client.get("/", follow_redirects=False).headers["location"] == "/console/"
+    assert client.get("/console/tour.js").status_code == 200
 
 
 def test_demo_reset_is_hidden_unless_demo_mode(client: TestClient) -> None:
@@ -50,6 +51,7 @@ def test_demo_reset_is_hidden_unless_demo_mode(client: TestClient) -> None:
 def demo_mode(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     get_settings.cache_clear()
     monkeypatch.setenv("DEMO_MODE", "true")
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://u:p@db.example/demo")
     yield
     get_settings.cache_clear()
 
