@@ -3,6 +3,7 @@
 from decimal import Decimal
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.policy.risk import PolicyLimits
@@ -20,6 +21,19 @@ class Settings(BaseSettings):
     triage_mode: str = "offline"
     claude_model: str = "claude-opus-5-5"
     claude_effort: str = "low"
+
+    # Public demo only: allows POST /demo/reset to clear all requests.
+    demo_mode: bool = False
+
+    @field_validator("database_url")
+    @classmethod
+    def use_psycopg_driver(cls, url: str) -> str:
+        """Hosted databases (Neon, Render, Railway) hand out postgres:// URLs. SQLAlchemy
+        needs to be told which driver to use, so rewrite them to postgresql+psycopg://."""
+        for prefix in ("postgres://", "postgresql://"):
+            if url.startswith(prefix):
+                return "postgresql+psycopg://" + url.removeprefix(prefix)
+        return url
 
     def policy_limits(self) -> "PolicyLimits":
         return PolicyLimits(
