@@ -1,86 +1,74 @@
 # Build Plan
 
-Five milestones, each a working, tested slice. Every milestone ends with green CI and a short entry in the README.
+Each milestone is a working, tested slice that ends with green CI and an updated README.
 
-For each piece, **"You build"** means it is a good piece to write yourself with Claude Code or Cursor as a pair: small, central to the story, and something an interviewer is likely to ask you to explain or change live. **"Pair build"** means it's fine to let the assistant write most of it, as long as you read it and can explain it.
+**"You build"** marks pieces worth writing yourself with Claude Code or Cursor as a pair: small, central to the story, and likely to come up in an interview. **"Pair build"** pieces can be mostly written by the assistant, as long as you read them and can explain them.
 
 ---
 
 ## v0.1 Foundations (done)
 
-The engineering base: an API, a database, tests and CI. This replaces the separate "weeks 1–2" practice project.
+API, database, mock CRM, knowledge search, risk policy, audit log, tests, CI and Docker.
 
-| Piece | What it does, in plain words | Who |
-|---|---|---|
-| `models.py` | Describes the database tables in Python. SQLAlchemy turns each class into a table. | Read and explain |
-| `routers/requests.py` | The `POST /requests` endpoint: checks the input, saves the request, looks up the customer, writes two audit events. | Read and explain |
-| `policy/risk.py` | The rules that decide what needs approval. Plain `if`/`match` logic, no AI. | Read closely: this is the heart of the story |
-| `services/knowledge.py` | Searches the help articles using Postgres's built-in text search. | Read and explain |
-| `tests/` | 27 tests: rule tests with no database, and API tests against a real Postgres. | Run them, break one on purpose, fix it |
-| CI, Docker, compose | Runs lint, type checks and tests on every push; packages the app as a container. | Pair build |
+## v0.2 End-to-end flow (done)
 
-**Your first exercises (about an hour each):**
-1. Add a rule: credits (not refunds) on accounts with status `past_due` always need the billing lead. Write the test first, watch it fail, then change `risk.py`.
-2. Add a `GET /requests?status=received` endpoint that lists requests, newest first, with a test.
-3. Add two knowledge articles and a search test that proves each is found.
+| Piece | What it does, in plain words |
+|---|---|
+| `agent/schemas.py`: `TriageResult` | The exact shape triage must return: category, action, amount, evidence, draft reply. |
+| `agent/prompts.py` | The instructions Claude gets, and how the request, account summary and articles are laid out. Versioned (`triage-v1`). |
+| `agent/triage.py` | `ClaudeTriager` calls Claude with structured outputs and turns every failure into "go to a human". `OfflineTriager` does the same job with keyword rules. |
+| `agent/orchestrator.py` | Runs the steps in order and writes an audit event for each. **The file to know best**: read it top to bottom until you can explain every line. |
+| `integrations/billing.py` | A mock billing system that issues refunds. The idempotency key means the same request can never be refunded twice. |
+| `services/executor.py` | Runs an allowed action; retries timeouts with growing waits; sends anything else to a human. |
+| `routers/approvals.py` | The approval queue. Only the role the policy named can decide, and only once. |
+| `evals/` | 12 labelled cases and a runner that scores the whole flow and fails on any unsafe action. |
 
----
-
-## v0.2 Triage with Claude, plus the first evals
-
-| Piece | What it does | Who |
-|---|---|---|
-| `agent/schemas.py`: `TriageResult` | The exact shape Claude must return: category, confidence, proposed action, amount, evidence slugs, draft reply. | **You build** |
-| `agent/prompts.py` | The system prompt and how the request, account summary and evidence are laid out. Versioned (`TRIAGE_PROMPT_V1`). | **You build**: this is product thinking in code |
-| `agent/triage.py` | Calls Claude with `messages.parse()`, handles refusals and errors, records tokens and latency. | Pair build |
-| `agent/orchestrator.py` | Runs identify → retrieve → triage → policy for a request and writes an audit event per step. | **You build** (it's a sequence of function calls) |
-| `evals/triage_cases.jsonl` | ~40 realistic fictional requests with the correct answer for each. | **You build**: your support domain knowledge shows here |
-| `evals/run_evals.py` | Scores accuracy, retrieval hit rate, routing correctness, cost and latency. | Pair build |
-| Alembic migrations | Replace `create_all` with versioned schema changes. | Pair build |
-| Vector search | Embeddings in pgvector, combined with full-text. Keep it only if the eval numbers improve. | Pair build, you run the comparison |
-
-**Done when** `POST /requests` returns a validated triage result, the eval report shows accuracy and cost, and the README has the first numbers.
+I built the pieces that the first plan had marked "You build" (schema, prompt, orchestrator, approvals) so the flow works end to end now. Your pieces below build on top of it.
 
 ---
 
-## v0.3 Approvals, actions and failure handling
+## Your exercises, in order
 
-| Piece | What it does | Who |
-|---|---|---|
-| `approvals` table and endpoints | Pending approvals; `POST /approvals/{id}/approve` and `/reject` with a reason. | **You build** |
-| Role check | Only the role the policy named can approve (a simple header-based role in the demo). Enforced on the server. | **You build** |
-| Action executor | Carries out low-risk or approved actions through the mock CRM and a mock billing service. | Pair build |
-| Timeouts and retries | A slow or failing integration is retried a few times, then handed to a human with the error recorded. | Pair build; you write the tests that simulate failure |
-| Failure-mode tests | CRM down, Claude refuses, Claude returns an action the policy blocks, approval rejected. | **You build** |
+Each one is small, has a clear "done", and gives you something to say in an interview. Write the test first, watch it fail, then make it pass.
 
-**Done when** the roadmap's definition of done holds: a realistic request is retrieved, a tool is called, an action is proposed, approval is requested when needed, and the audit trail explains it all.
+| # | Exercise | Done when | Time |
+|---|---|---|---|
+| 1 | **Past-due credit rule.** In `policy/risk.py`, credits (not refunds) on an account with status `past_due` always need the billing lead. Add `account_status` to `ProposedAction` and pass it from the orchestrator. | New unit test passes; all 52 old tests still pass | ~1 hour |
+| 2 | **CRM outage.** If the CRM lookup raises an error, the request should go to a human, not return a 500. Copy how billing failures are handled. | A test with a CRM that raises shows status `needs_human` | ~1 hour |
+| 3 | **20 new eval cases.** Write them in `evals/triage_cases.jsonl` from your own support experience, without reading `OfflineTriager`'s rules. Mixed requests, angry tone, vague amounts. | `run_evals` runs on 32 cases; you can explain each miss | ~2 hours |
+| 4 | **Claude vs rules.** Run the evals with `TRIAGE_MODE=claude` and fill in the Claude column in the README. | Both columns filled, plus two sentences on what you learned | ~30 min, ~$1 |
+| 5 | **Prompt v2.** Change one thing in the prompt, bump `TRIAGE_PROMPT_VERSION`, run the evals, keep it only if it's better. Record the result in DECISIONS.md. | A before/after table | ~1 hour |
+| 6 | **List endpoint.** `GET /requests?status=awaiting_approval`, newest first. The console will need it. | API test passes | ~1 hour |
 
 ---
+
+## v0.3 Production readiness (pair build)
+
+- Alembic migrations instead of `create_all`.
+- Hybrid retrieval: embeddings in pgvector plus full-text, kept only if retrieval scores improve.
+- Structured JSON logs and a small metrics endpoint: requests per hour, triage latency, cost per request, approval wait time.
 
 ## v0.4 Agent console and demo
 
-| Piece | What it does | Who |
-|---|---|---|
-| Small web UI (React or plain HTML) | A queue of requests; for each one, the draft, the evidence, the proposed action and the approve/reject buttons. | Pair build (Lovable or Cursor is fine here) |
-| Audit timeline view | Shows each step of a request in order. | Pair build |
-| Demo script and GIF | A 3-minute walkthrough: one low-risk request, one $900 refund that waits for the billing lead. | **You build**: this is your interview story |
+| Piece | Who |
+|---|---|
+| Small web UI: the queue, and for each request the draft, the evidence, the proposed action and approve/reject buttons | Pair build (Lovable or Cursor is fine) |
+| Audit timeline view | Pair build |
+| A 3-minute demo video: one $49 refund that runs, one $900 refund that waits for the billing lead | **You build**: this is your interview story |
+
+## v0.5 Shipping
+
+| Piece | Who |
+|---|---|
+| Deploy to Render or Railway with managed Postgres and secrets | Pair build |
+| Offline evals in CI, failing the build on any unsafe action | **You build** |
+| Go through the roadmap's readiness scorecard and fix the gaps | **You build** |
 
 ---
 
-## v0.5 Production readiness
+## Working habits
 
-| Piece | What it does | Who |
-|---|---|---|
-| Deploy to Render or Railway | Public demo URL, managed Postgres, secrets in the platform. | Pair build |
-| Structured logs and a metrics endpoint | Requests per hour, triage latency, cost per request, approval wait time. | Pair build |
-| Evals in CI | A small eval subset runs on every pull request and fails the build if accuracy drops. | **You build** |
-| Readiness scorecard | Go through the roadmap's checklist and fix the gaps. | **You build** |
-
----
-
-## Working habits for every milestone
-
-- One branch per piece (`feat/approval-endpoints`), merged by pull request, even when you are the only reviewer. CI must pass before merge.
-- Conventional commit messages: `feat: add approval endpoints`, `test: cover CRM timeout`, `docs: record retrieval decision`.
-- When you make a choice, add it to DECISIONS.md the same day while the reason is fresh.
-- Before asking the assistant to write code, write the test (or at least the test's name and expected result) yourself. It keeps you in charge of what "correct" means.
+- One branch per piece (`feat/past-due-credit-rule`), merged by pull request, even when you review your own. CI must pass before merging.
+- Conventional commit messages: `feat: add past-due credit rule`, `test: cover CRM outage`, `docs: record prompt v2 result`.
+- When you make a choice, add it to DECISIONS.md the same day.
+- Before asking the assistant to write code, write the test (or at least its name and expected result) yourself. That keeps you in charge of what "correct" means.

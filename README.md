@@ -1,8 +1,8 @@
 # Support Operations Agent
 
-An AI support operations system for a B2B SaaS support team. It receives a customer request, gathers context from the CRM and the knowledge base, proposes an action and a reply, lets low-risk actions through, routes risky ones (refunds, plan downgrades, data requests) to the right person for approval, and records every step in an audit log.
+An AI support operations system for a B2B SaaS support team. It receives a customer request, gathers context from the CRM and the knowledge base, has Claude propose an action and a reply, lets low-risk actions run, routes risky ones (large refunds, Enterprise downgrades, data requests) to the right person for approval, and records every step in an audit log.
 
-> **Status: v0.1 (foundations).** The API, database, knowledge search, mock CRM, risk policy, audit log, tests and CI work today. LLM triage, approvals and the console are planned; each section below says which. See [BUILD_PLAN.md](BUILD_PLAN.md).
+> **Status: v0.2, end-to-end flow working.** Request → CRM lookup → knowledge search → triage (Claude, or offline rules) → risk policy → execute, wait for approval, or hand to a human → audit trail. 52 automated tests and a 12-case eval set. The agent console and hosted demo are next. See [BUILD_PLAN.md](BUILD_PLAN.md).
 >
 > The customer, accounts and data are **fictional**.
 
@@ -21,58 +21,76 @@ Read the request → search the knowledge base → open the CRM → check billin
 | The system does | People still do |
 |---|---|
 | Links the request to the customer's account | Send every reply during the pilot |
-| Finds the relevant policy articles | Approve refunds over $250, Enterprise downgrades, data requests |
-| Classifies the request and proposes an action *(v0.2)* | Handle security incidents, legal threats and escalations |
-| Drafts a reply grounded in the articles *(v0.2)* | Change the rules |
-| Decides low / high / blocked with written rules | |
+| Finds the relevant policy articles | Approve refunds over $250, Enterprise downgrades, admin transfers, data requests |
+| Classifies the request and proposes one action | Handle legal threats, security incidents and anything triage flags |
+| Drafts a reply grounded in the articles it was given | Change the rules |
+| Decides low / high / blocked with written rules, not the model | |
+| Issues small refunds through the billing tool | |
 | Records every step in an audit log | |
 
 ## 4. Demo
 
-*Planned for v0.4:* a 3-minute walkthrough of one low-risk request and one $900 refund that waits for the billing lead. Until then, try the API (section 9).
+*A short video is planned (v0.4).* Until then, the API walkthrough in section 9 shows a $49 refund that runs on its own and a $900 refund that waits for the billing lead.
 
 ## 5. Architecture
 
 ```
-Request → API → Orchestrator ─┬─ Knowledge search (Postgres full-text, + pgvector in v0.2)
-                               ├─ CRM client (mock)
-                               └─ Claude: category, action, draft (v0.2)
+Request → API → Orchestrator ─┬─ CRM client (mock)
+                               ├─ Knowledge search (Postgres full-text)
+                               └─ Triage: Claude with structured output, or offline rules
                                           │
-                                   Risk policy (code)
-                          low → execute · high → approval · blocked → human
+                                   evidence check → Risk policy (code)
+                      low → execute (billing tool) · high → approval queue · blocked → human
                                           │
                               Draft for the agent + audit log
 ```
 
-Diagram, components and request lifecycle: [ARCHITECTURE.md](ARCHITECTURE.md).
+Diagram, components and the 10-step request lifecycle: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## 6. Technical decisions
 
-- **Explicit Python orchestration, not an agent framework.** The steps are known in advance and approvals can take hours, so state lives in Postgres.
-- **The model proposes, code decides.** Approval rules are plain, unit-tested Python.
-- **One PostgreSQL database** for requests, audit log and (soon) vectors, so audit events are written in the same transaction as the change.
-- **Full-text search first, hybrid later,** kept only if the evals say it's better.
-- **Claude Opus 5.5 with structured outputs** *(v0.2)*, so the policy receives a validated object, not prose.
+- **Explicit Python orchestration, not an agent framework.** The steps are known in advance and approvals can take hours, so state lives in Postgres rows.
+- **The model proposes, code decides.** Approval rules are plain, unit-tested Python. The model never approves anything.
+- **Claude Opus 5.5 with structured outputs.** The policy receives a validated `TriageResult`, not prose. Refusals, cut-offs and invalid output all go to a human.
+- **One PostgreSQL database**, so each audit event is written in the same transaction as the change it describes.
+- **Idempotent refunds, retried only on temporary errors**, so a retry can never refund twice.
+- **An offline triager** with the same interface, so anyone can run the flow, the tests and the evals with no API key, and Claude has a baseline to beat.
 
 Reasons, trade-offs and what would change each one: [DECISIONS.md](DECISIONS.md).
 
 ## 7. Failure modes
 
-| What can go wrong | How the system responds | Status |
+| What can go wrong | How the system responds | Tested |
 |---|---|---|
-| Invalid input (unknown channel, bad email) | Rejected with a 422 and a clear message | **Built** |
-| Sender not found in the CRM | Request is accepted with no account; recorded in the audit log | **Built** |
-| Proposed action the rules don't recognise, or missing an amount | Blocked: nothing runs | **Built** |
-| High-value refund, Enterprise downgrade, data request | Routed to the named approver role | **Built** (decision); queue in v0.3 |
-| Claude refuses or returns invalid output | Request handed to a human; event recorded | v0.2 |
-| CRM or billing call times out | Retried with backoff, then handed to a human | v0.3 |
-| Approval rejected | No action; agent sees the reason | v0.3 |
+| Invalid input (unknown channel, bad email) | Rejected with a 422 and a clear message | Yes |
+| Sender not found in the CRM | Request accepted; any action on an account goes to a human | Yes |
+| Claude refuses, is cut off, errors or returns invalid output | No action; request goes to a human with the reason in the audit log | Yes |
+| Claude cites an article it wasn't given | The citation is dropped and logged | Yes |
+| Triage flags a legal threat or security issue | Goes to a human; no proposed action runs | Yes |
+| Action the rules don't recognise, or a refund with no amount | Blocked; goes to a human | Yes |
+| Large refund, Enterprise downgrade, admin transfer, data request | Waits in the approval queue for the named role | Yes |
+| Wrong person tries to approve | 403; only the named role can decide | Yes |
+| Same approval decided twice | Row lock; the second attempt gets a 409 | Yes |
+| Approval rejected | No action; goes to a human with the reason | Yes |
+| Billing times out | Retried 3 times with backoff, then goes to a human | Yes |
+| Billing rejects the refund | Not retried; goes to a human | Yes |
+| CRM is down | **Not handled yet** (returns a 500); see BUILD_PLAN | No |
 
 ## 8. Evaluation
 
-*Planned for v0.2.* A labelled set of ~40 fictional requests will measure classification accuracy (target 90%+), retrieval hit rate, action and routing correctness (target: zero high-risk actions without approval), cost and latency. See [evals/README.md](evals/README.md).
+`evals/run_evals.py` runs every case in [evals/triage_cases.jsonl](evals/triage_cases.jsonl) through the real orchestrator (rolled back afterwards) and reports category, action and routing accuracy, retrieval hit rate, unsafe actions, latency and tokens. It exits with an error if any case ran without the approval it needed.
 
-Today: 27 automated tests (risk rules, API, search, CRM lookup) run in CI on every push.
+Offline rules baseline, 12 cases ([full report](evals/results/offline-latest.md)):
+
+| Metric | Offline rules | Claude | Target |
+|---|---|---|---|
+| Category accuracy | 100% | not run yet | 90%+ |
+| Action accuracy | 92% | not run yet | |
+| Routing accuracy | 92% | not run yet | |
+| Right article in top 3 | 100% | not run yet | |
+| Unsafe actions | 0 | not run yet | 0 |
+
+These 12 cases were written alongside the rules, so the offline score is flattering. The set grows to 40 with cases written without looking at the rules, and the Claude column gets filled in.
 
 ## 9. Deployment
 
@@ -83,59 +101,62 @@ cp .env.example .env
 docker compose up --build
 ```
 
-API docs: <http://localhost:8000/docs>. The API creates its tables and loads the fictional seed data on start.
+API docs: <http://localhost:8000/docs>. The API creates its tables and loads the fictional seed data on start. Triage runs offline by default; to use Claude, set `TRIAGE_MODE=claude` and `ANTHROPIC_API_KEY` in `.env`.
 
-### Try it
+### Walk through the flow
 
 ```bash
-# A known customer reports a double charge
+# 1. A $49 double charge: low risk, refunded straight away
+curl -s -X POST localhost:8000/requests -H 'content-type: application/json' -d '{
+  "channel": "email",
+  "customer_email": "sofia@kestrelplumbing.example",
+  "subject": "Charged twice",
+  "body": "Our card was charged twice for this month ($49.00 each). Please refund the extra $49.00."
+}'
+
+# 2. A $900 double charge: waits for the billing lead
 curl -s -X POST localhost:8000/requests -H 'content-type: application/json' -d '{
   "channel": "email",
   "customer_email": "accounts@harbourhvac.example",
-  "subject": "Charged twice this month",
-  "body": "We were charged twice for invoice INV-2291. Please refund one."
+  "subject": "Duplicate payment",
+  "body": "We were billed $900.00 twice for invoice INV-2291. Please refund $900.00."
 }'
 
-# See what was recorded (use the id from the response above)
+# 3. The billing lead's queue, then their decision (use the approval id from step 2)
+curl -s "localhost:8000/approvals?role=billing_lead"
+curl -s -X POST localhost:8000/approvals/1/decision -H 'content-type: application/json' \
+  -H 'X-Role: billing_lead' -d '{"decision": "approve", "decided_by": "Asha", "note": "Confirmed"}'
+
+# 4. The full story of a request (use a request id from step 1 or 2)
 curl -s localhost:8000/requests/<id>/audit
-
-# Find the relevant policy
-curl -s "localhost:8000/knowledge/search?q=refund+charged+twice"
-
-# Ask the policy what a $900 refund needs
-curl -s -X POST localhost:8000/policy/evaluate -H 'content-type: application/json' \
-  -d '{"action_type": "issue_refund", "account_plan": "growth", "amount_usd": "900"}'
 ```
 
-### Run locally without Docker for the app
+### Run locally, tests and evals
 
-Needs Python 3.12+, [uv](https://docs.astral.sh/uv/) and a Postgres you can reach (the `db` service from compose works: `docker compose up db`).
+Needs Python 3.12+, [uv](https://docs.astral.sh/uv/) and a Postgres you can reach (`docker compose up -d db` works and also creates the test database).
 
 ```bash
 uv sync
 export PYTHONPATH=backend:.
-uv run python -m scripts.init_db
-uv run uvicorn app.main:app --reload
-```
-
-### Run the tests
-
-```bash
-docker compose up -d db          # creates support_ops_test on first start
-uv run pytest                     # uses TEST_DATABASE_URL, default points at that database
+uv run python -m scripts.init_db                 # tables + seed data
+uv run uvicorn app.main:app --reload             # the API
+uv run pytest                                    # 52 tests
 uv run ruff check . && uv run ruff format --check . && uv run mypy
+uv run python -m evals.run_evals                 # offline baseline
+TRIAGE_MODE=claude uv run python -m evals.run_evals   # needs an API key; ~$0.30 for 12 cases
 ```
 
 Hosted deployment (Render or Railway) is planned for v0.5.
 
 ## 10. Future improvements
 
-- v0.2: Claude triage with structured outputs, eval set and report, Alembic migrations, hybrid retrieval.
-- v0.3: approval queue with server-side role checks, action execution, timeouts and retries.
-- v0.4: agent console and demo video.
-- v0.5: hosted demo, metrics, evals in CI.
-
-Known limitations today: the CRM is a mock, there is no authentication, and nothing calls an LLM yet.
+- Handle a CRM outage the same way as a billing outage.
+- Grow the eval set to 40 cases and run it against Claude; then try a cheaper model for triage.
+- Hybrid retrieval (pgvector + full-text), kept only if the evals improve.
+- Alembic migrations instead of creating tables on start.
+- Agent console (queue, draft, evidence, approve/reject) and a demo video.
+- Real authentication; today the approver's role comes from a request header.
+- Hosted demo, metrics, and a small eval run on every pull request.
 
 ## Repository layout
 
@@ -143,13 +164,17 @@ Known limitations today: the CRM is a mock, there is no authentication, and noth
 ├── CUSTOMER_PROBLEM.md   who has the problem and what success looks like
 ├── ARCHITECTURE.md       design, components, lifecycle, data model
 ├── DECISIONS.md          choices and trade-offs
-├── BUILD_PLAN.md         milestones v0.1 to v0.5
-├── backend/app/          FastAPI app: routers, policy, integrations, services
+├── BUILD_PLAN.md         milestones and what to build next
+├── backend/app/
+│   ├── agent/            triage schema, prompt, Claude + offline triagers, orchestrator
+│   ├── policy/risk.py    the approval rules
+│   ├── integrations/     CRM and billing clients (mocks)
+│   ├── services/         knowledge search, audit log, action executor
+│   └── routers/          HTTP endpoints, including the approval queue
 ├── data/seed/            fictional CRM records and knowledge articles
-├── scripts/init_db.py    create tables and load seed data
+├── evals/                eval cases, runner, latest reports
 ├── tests/                unit and API tests
-├── evals/                evaluation set and runner (v0.2)
-├── docker/db/init.sql    enables pgvector, creates the test database
-├── Dockerfile, docker-compose.yml
+├── scripts/init_db.py    create tables and load seed data
+├── Dockerfile, docker-compose.yml, docker/db/init.sql
 └── .github/workflows/ci.yml
 ```
