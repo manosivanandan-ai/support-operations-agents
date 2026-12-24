@@ -138,7 +138,8 @@ function renderDetail({ request, account, triage, approvals }, audit) {
   const pending = approvals.find((a) => a.status === "pending");
   const box = $("detail");
   box.className = "card";
-  box.replaceChildren(
+  // replaceChildren() turns null into the text "null", so drop empty sections first.
+  const sections = [
     el("div", { class: "queue-head" }, el("h2", {}, request.subject), badge(request.status)),
     el("p", { class: "sub" }, `${request.customer_email} · ${request.channel} · `,
       new Date(request.created_at).toLocaleString()),
@@ -173,7 +174,8 @@ function renderDetail({ request, account, triage, approvals }, audit) {
 
     el("h3", {}, "Audit timeline"),
     el("ul", { class: "timeline" }, audit.map(timelineItem)),
-  );
+  ];
+  box.replaceChildren(...sections.filter(Boolean));
 }
 
 function approvalPanel(approval) {

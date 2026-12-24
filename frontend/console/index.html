@@ -12,6 +12,10 @@
       <h1>Fieldlight Support Console</h1>
       <p class="sub">Demo of the support operations agent. Fieldlight and all data here are fictional.</p>
     </div>
+    <nav class="views" id="views">
+      <button data-view="tour" class="active">Guided demo</button>
+      <button data-view="console">Console</button>
+    </nav>
     <label class="role">
       Acting as
       <select id="role">
@@ -25,7 +29,12 @@
     </label>
   </header>
 
-  <main class="layout">
+  <main id="view-tour" class="tour">
+    <div class="case-tabs" id="case-tabs" role="tablist" aria-label="Support cases"></div>
+    <div class="card" id="case-panel"></div>
+  </main>
+
+  <main id="view-console" class="layout" hidden>
     <section class="column left">
       <div class="card">
         <h2>Send a customer request</h2>
@@ -64,5 +73,6 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
   <script src="app.js"></script>
+  <script src="tour.js"></script>
 </body>
 </html>
