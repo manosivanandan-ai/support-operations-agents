@@ -1,0 +1,20 @@
+{
+  "_note": "Fictional mock CRM data for the Fieldlight scenario. Emails use the reserved .example domain.",
+  "accounts": [
+    {"id": "ACC-1001", "name": "Harbour Heating & Cooling", "plan": "enterprise", "mrr_usd": "4800.00", "csm_name": "Priya Nair", "region": "ANZ", "status": "active"},
+    {"id": "ACC-1002", "name": "Kestrel Plumbing Co", "plan": "growth", "mrr_usd": "640.00", "csm_name": null, "region": "EMEA", "status": "active"},
+    {"id": "ACC-1003", "name": "Brightwire Electrical", "plan": "starter", "mrr_usd": "89.00", "csm_name": null, "region": "NA", "status": "active"},
+    {"id": "ACC-1004", "name": "Summit Mechanical Group", "plan": "enterprise", "mrr_usd": "9200.00", "csm_name": "Daniel Okafor", "region": "NA", "status": "active"},
+    {"id": "ACC-1005", "name": "Coastline Pool Services", "plan": "growth", "mrr_usd": "410.00", "csm_name": null, "region": "ANZ", "status": "past_due"},
+    {"id": "ACC-1006", "name": "Larkspur Facilities", "plan": "starter", "mrr_usd": "89.00", "csm_name": null, "region": "EMEA", "status": "active"}
+  ],
+  "contacts": [
+    {"account_id": "ACC-1001", "name": "Mia Thornton", "email": "mia.thornton@harbourhvac.example", "role": "admin"},
+    {"account_id": "ACC-1001", "name": "Josh Patel", "email": "accounts@harbourhvac.example", "role": "billing"},
+    {"account_id": "ACC-1002", "name": "Sofia Brandt", "email": "sofia@kestrelplumbing.example", "role": "admin"},
+    {"account_id": "ACC-1003", "name": "Leo Martins", "email": "leo@brightwire.example", "role": "owner"},
+    {"account_id": "ACC-1004", "name": "Grace Whitaker", "email": "it-ops@summitmech.example", "role": "admin"},
+    {"account_id": "ACC-1005", "name": "Ravi Shankar", "email": "ravi@coastlinepools.example", "role": "owner"},
+    {"account_id": "ACC-1006", "name": "Anna Kowalski", "email": "anna@larkspur.example", "role": "admin"}
+  ]
+}
