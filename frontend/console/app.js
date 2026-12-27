@@ -119,6 +119,7 @@ function queueItem(item) {
     { class: item.id === state.selected ? "selected" : "", onclick: () => showRequest(item.id) },
     el("div", { class: "subject" }, item.subject),
     el("div", { class: "meta" }, badge(item.status), words(item.category), "·",
+      item.channel === "hubspot" ? "HubSpot ticket ·" : "",
       new Date(item.created_at).toLocaleTimeString()),
   );
   return li;
@@ -258,6 +259,16 @@ async function resetDemo() {
   loadQueue();
 }
 
+function showHelpdeskStatus(status) {
+  if (!status.connected) return;
+  const last = status.last_run_at
+    ? `last checked ${new Date(status.last_run_at).toLocaleString()}`
+    : "not checked yet";
+  $("helpdesk-status").textContent =
+    `Connected to ${status.provider === "hubspot" ? "HubSpot" : status.provider}: new tickets arrive here on their own, ${last}.`;
+  $("helpdesk-status").hidden = false;
+}
+
 function init() {
   $("customer-email").replaceChildren(...SENDERS.map(([value, label]) => el("option", { value }, label)));
   $("samples").replaceChildren(
@@ -275,6 +286,7 @@ function init() {
     loadQueue();
   });
   api("/demo").then((d) => { $("reset").hidden = !d.demo_mode; }).catch(() => {});
+  api("/helpdesk/status").then(showHelpdeskStatus).catch(() => {});
   loadQueue();
 }
 

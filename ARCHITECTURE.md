@@ -8,6 +8,9 @@ This document describes the target design and marks what exists today. Status le
 ```mermaid
 flowchart TD
     IN["Incoming request<br/>email · chat · CRM case"] --> API["FastAPI<br/>POST /requests"]
+    HS["HubSpot tickets<br/>polled every 10 min"] --> SYNC["Helpdesk sync<br/>POST /helpdesk/sync"]
+    SYNC --> ORCH
+    OUT -.internal note.-> HS
     API --> ORCH["Orchestrator<br/>(explicit steps, Python)"]
 
     subgraph CONTEXT["Gather context"]
@@ -56,6 +59,7 @@ Incoming request → API → Orchestrator ─┬─ Knowledge search
 |---|---|---|---|
 | HTTP API | Validates input, exposes requests, audit trail, search, CRM lookup and policy check | `backend/app/routers/` | **Built** |
 | Request store | Saves each request with channel, sender and linked account | `models.SupportRequest` | **Built** |
+| Helpdesk sync | Pulls new HubSpot tickets, runs each through the orchestrator once (unique link per ticket), writes an internal note back | `backend/app/services/helpdesk_sync.py`, `backend/app/integrations/hubspot.py` | **Built** |
 | CRM client | One interface (`CRMClient`) with two methods; mock implementation reads seeded Postgres tables | `backend/app/integrations/crm.py` | **Built** (mock) |
 | Knowledge search | Postgres full-text search with ranking and highlighted snippets; falls back to "any word" matching for long messages | `backend/app/services/knowledge.py` | **Built** |
 | Vector search | Embeddings stored in pgvector, combined with full-text ("hybrid") | same module | Planned |

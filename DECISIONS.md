@@ -164,3 +164,19 @@ The billing tool follows the same pattern (`BillingClient`, `MockBilling`). A re
 | Ruff for lint and format, mypy in strict mode | One fast tool for style; types catch mistakes in a codebase that will grow. |
 | Settings from environment variables, `.env.example` committed | No secrets in the repo; the same image runs in every environment. |
 | Fictional data only, on `.example` domains | No real customer or employer data in a public repository. |
+
+---
+
+## 13. Real helpdesk: HubSpot's free Service Hub, polled, writing internal notes
+
+**Choice.** The agent pulls new tickets from HubSpot through its CRM API every 10 minutes and writes its result back as an internal note on each ticket. It never replies to the customer itself. HubSpot sits behind a `HelpdeskClient` interface with two methods, like the CRM and billing clients.
+
+**Considered.** Zendesk and Freshdesk (14-day trials, then paid), Jira Service Management (7-day trial), Zoho Desk (free with an API, set aside by choice), Zammad (free and open source, but needs its own server) and FreeScout (open source; its API add-on is paid). HubSpot is the only well-known helpdesk that stays free with API access.
+
+**Why polling.** Free HubSpot accounts and service keys don't offer webhooks for this, and the free Render service sleeps when idle. A GitHub Actions schedule calls `POST /helpdesk/sync` every 10 minutes, which also wakes the app. The endpoint needs a secret token, so visitors to the public demo can't trigger it.
+
+**Why notes, not replies.** During the pilot a person reads every reply before it goes out (decision 5). A note keeps the agent's work where the support team already works, and the send stays a human act.
+
+**Safety.** Each ticket has a unique link row, so a ticket is never processed twice, even if two syncs overlap. Each ticket is committed on its own, so one bad ticket doesn't block the rest. Rate limits and server errors are retried with growing waits; a bad key or missing scope fails at once with HubSpot's own message. Ticket text is escaped before it goes into the note.
+
+**Cost.** Up to 10 minutes' delay before a ticket is picked up. Customers who aren't in the demo CRM can be answered but not refunded automatically; looking them up in HubSpot is the next step.

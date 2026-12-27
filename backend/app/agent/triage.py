@@ -129,6 +129,7 @@ class ClaudeTriager:
 _AMOUNT = re.compile(r"\$\s?(\d{1,6}(?:,\d{3})*(?:\.\d{2})?)")
 _HUMAN_SIGNALS = ("lawyer", "legal action", "sue ", "breach", "hacked", "fraud", "chargeback")
 _PLANS = ("starter", "growth", "enterprise")
+_STOPWORDS = {"this", "that", "with", "from", "have", "your", "will", "what", "when", "they"}
 
 
 class OfflineTriager:
@@ -143,7 +144,7 @@ class OfflineTriager:
         top = request.evidence[0] if request.evidence else None
         draft = (
             "Hi,\n\nThanks for getting in touch. "
-            + (f"{top.body.split('. ')[0].strip().rstrip('.')}. " if top else "")
+            + (f"{self._best_sentence(top.body, text)} " if top else "")
             + "A member of our team will follow up shortly.\n\nFieldlight Support"
         )
         result = TriageResult(
@@ -164,6 +165,20 @@ class OfflineTriager:
             result=result,
             latency_ms=int((time.perf_counter() - started) * 1000),
         )
+
+    @staticmethod
+    def _best_sentence(article: str, request_text: str) -> str:
+        """The article sentence that shares the most words with the request, so a question
+        about downgrading quotes the line about downgrades, not the first line."""
+
+        def stems(value: str) -> set[str]:
+            words = re.findall(r"[a-z]+", value.lower())
+            return {w[:5] for w in words if len(w) >= 4 and w not in _STOPWORDS}
+
+        wanted = stems(request_text)
+        sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", article) if s.strip()]
+        best = max(sentences, key=lambda s: len(stems(s) & wanted), default="")
+        return best if best.endswith((".", "!", "?")) else f"{best}."
 
     @staticmethod
     def _classify(text: str) -> tuple[Category, ActionType, float | None, str | None]:

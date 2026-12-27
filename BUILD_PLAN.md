@@ -33,7 +33,7 @@ Each one is small, has a clear "done", and gives you something to say in an inte
 
 | # | Exercise | Done when | Time |
 |---|---|---|---|
-| 1 | **Past-due credit rule.** In `policy/risk.py`, credits (not refunds) on an account with status `past_due` always need the billing lead. Add `account_status` to `ProposedAction` and pass it from the orchestrator. | New unit test passes; all 63 old tests still pass | ~1 hour |
+| 1 | **Past-due credit rule.** In `policy/risk.py`, credits (not refunds) on an account with status `past_due` always need the billing lead. Add `account_status` to `ProposedAction` and pass it from the orchestrator. | New unit test passes; all 81 old tests still pass | ~1 hour |
 | 2 | **CRM outage.** If the CRM lookup raises an error, the request should go to a human, not return a 500. Copy how billing failures are handled. | A test with a CRM that raises shows status `needs_human` | ~1 hour |
 | 3 | **20 new eval cases.** Write them in `evals/triage_cases.jsonl` from your own support experience, without reading `OfflineTriager`'s rules. Mixed requests, angry tone, vague amounts. | `run_evals` runs on 32 cases; you can explain each miss | ~2 hours |
 | 4 | **Claude vs rules.** Run the evals with `TRIAGE_MODE=claude` and fill in the Claude column in the README. | Both columns filled, plus two sentences on what you learned | ~30 min, ~$1 |
@@ -57,7 +57,16 @@ Each one is small, has a clear "done", and gives you something to say in an inte
 | Guided demo: one tab per support case, stage by stage (done) | Pair build |
 | A 3-minute demo video: one $49 refund that runs, one $900 refund that waits for the billing lead | **You build**: this is your interview story |
 
-## v0.5 Shipping
+## v0.5 Real helpdesk
+
+| Piece | Who |
+|---|---|
+| HubSpot ticket sync with internal-note write-back, scheduled every 10 minutes (done) | Pair build |
+| Connect your free HubSpot account ([docs/HUBSPOT_SETUP.md](docs/HUBSPOT_SETUP.md)) | **You do**: about 15 minutes |
+| Look customers up in HubSpot contacts instead of the demo CRM | Pair build |
+| "Send reply" from the console after a person approves the draft | Pair build |
+
+## v0.6 Shipping
 
 | Piece | Who |
 |---|---|

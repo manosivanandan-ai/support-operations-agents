@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.routers import approvals, crm, demo, health, knowledge, policy, requests
+from app.routers import approvals, crm, demo, health, helpdesk, knowledge, policy, requests
 
 CONSOLE_DIR = Path(__file__).resolve().parents[2] / "frontend" / "console"
 
@@ -14,7 +14,7 @@ CONSOLE_DIR = Path(__file__).resolve().parents[2] / "frontend" / "console"
 def create_app() -> FastAPI:
     app = FastAPI(
         title="Support Operations Agent",
-        version="0.3.0",
+        version="0.4.0",
         description=(
             "Receives support requests, gathers context from the CRM and knowledge base, "
             "proposes an action and a reply, and lets a risk policy decide whether the action "
@@ -29,6 +29,7 @@ def create_app() -> FastAPI:
         crm.router,
         policy.router,
         demo.router,
+        helpdesk.router,
     ):
         app.include_router(router)
 

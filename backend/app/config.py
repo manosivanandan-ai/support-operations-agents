@@ -3,7 +3,7 @@
 from decimal import Decimal
 from functools import lru_cache
 
-from pydantic import field_validator, model_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.policy.risk import PolicyLimits
@@ -25,6 +25,16 @@ class Settings(BaseSettings):
     # Public demo only: allows POST /demo/reset to clear all requests.
     demo_mode: bool = False
 
+    # Real helpdesk. "none" keeps the app to its own inbox; "hubspot" pulls HubSpot tickets.
+    helpdesk: str = "none"
+    hubspot_token: SecretStr | None = None
+    hubspot_portal_id: str | None = None  # only used to link back to tickets
+    hubspot_base_url: str = "https://api.hubapi.com"
+    # Whoever calls POST /helpdesk/sync must send this in the X-Sync-Token header.
+    helpdesk_sync_token: SecretStr | None = None
+    # On the very first sync, look this far back for tickets.
+    helpdesk_lookback_hours: int = 24
+
     @field_validator("database_url")
     @classmethod
     def use_psycopg_driver(cls, url: str) -> str:
@@ -43,6 +53,17 @@ class Settings(BaseSettings):
             raise ValueError(
                 "DEMO_MODE is on but DATABASE_URL is not set, so the app would try a database "
                 "on localhost. Set DATABASE_URL to the hosted database's connection string."
+            )
+        return self
+
+    @model_validator(mode="after")
+    def check_helpdesk(self) -> "Settings":
+        if self.helpdesk not in ("none", "hubspot"):
+            raise ValueError("HELPDESK must be 'none' or 'hubspot'.")
+        if self.helpdesk == "hubspot" and self.hubspot_token is None:
+            raise ValueError(
+                "HELPDESK is 'hubspot' but HUBSPOT_TOKEN is not set. "
+                "See docs/HUBSPOT_SETUP.md for how to create a HubSpot service key."
             )
         return self
 
