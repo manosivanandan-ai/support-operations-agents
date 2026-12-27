@@ -4,7 +4,7 @@ An AI support operations system for a B2B SaaS support team. It receives a custo
 
 **Live demo: [support-operations-agent.onrender.com](https://support-operations-agent.onrender.com)**. It runs on a free plan, so the first visit after a quiet spell can take about a minute to wake up.
 
-> **Status: v0.3, end-to-end flow plus a guided demo and an agent console.** Request → CRM lookup → knowledge search → triage (Claude, or offline rules) → risk policy → execute, wait for approval, or hand to a human → audit trail, all visible in a small web console, hosted as a public demo. 63 automated tests and a 12-case eval set. See [BUILD_PLAN.md](BUILD_PLAN.md).
+> **Status: v0.4, connected to a real helpdesk.** New HubSpot tickets → CRM lookup → knowledge search → triage (Claude, or offline rules) → risk policy → execute, wait for approval, or hand to a human → an internal note with the draft reply back on the HubSpot ticket, plus a full audit trail, all visible in a small web console. Without HubSpot it runs on its own inbox, as the public demo does. 81 automated tests and a 12-case eval set. See [BUILD_PLAN.md](BUILD_PLAN.md).
 >
 > The customer, accounts and data are **fictional**.
 
@@ -44,6 +44,10 @@ The **Console** tab shows:
 - **Approvals**: switch "Acting as" to the named role to approve or reject. Any other role gets a clear refusal from the server.
 
 A short demo video is planned.
+
+### Connected to a real helpdesk
+
+Set four settings and the agent works on real tickets in HubSpot's free Service Hub: every 10 minutes it pulls new tickets, runs each one through the same steps, and adds an internal note to the ticket with what it found, what it decided, and a draft reply. It never replies to the customer itself; a person sends the draft from HubSpot. Synced tickets appear in the console marked "HubSpot ticket". Setup takes about 15 minutes: [docs/HUBSPOT_SETUP.md](docs/HUBSPOT_SETUP.md).
 
 ## 5. Architecture
 
@@ -153,7 +157,7 @@ uv sync
 export PYTHONPATH=backend:.
 uv run python -m scripts.init_db                 # tables + seed data
 uv run uvicorn app.main:app --reload             # the API
-uv run pytest                                    # 63 tests
+uv run pytest                                    # 81 tests
 uv run ruff check . && uv run ruff format --check . && uv run mypy
 uv run python -m evals.run_evals                 # offline baseline
 TRIAGE_MODE=claude uv run python -m evals.run_evals   # needs an API key; ~$0.30 for 12 cases
@@ -171,6 +175,9 @@ Trade-offs: the free Render service sleeps after 15 minutes without traffic and 
 
 ## 10. Future improvements
 
+- Look customers up in HubSpot's contacts and companies instead of the demo CRM.
+- A second helpdesk adapter (Zendesk or Freshdesk) behind the same `HelpdeskClient` interface.
+- "Send reply" from the console once a person approves the draft.
 - Handle a CRM outage the same way as a billing outage.
 - Grow the eval set to 40 cases and run it against Claude; then try a cheaper model for triage.
 - Hybrid retrieval (pgvector + full-text), kept only if the evals improve.
@@ -189,14 +196,15 @@ Trade-offs: the free Render service sleeps after 15 minutes without traffic and 
 ├── backend/app/
 │   ├── agent/            triage schema, prompt, Claude + offline triagers, orchestrator
 │   ├── policy/risk.py    the approval rules
-│   ├── integrations/     CRM and billing clients (mocks)
+│   ├── integrations/     helpdesk (HubSpot), CRM and billing clients
 │   ├── services/         knowledge search, audit log, action executor
 │   └── routers/          HTTP endpoints, including the approval queue
 ├── frontend/console/     the agent console: plain HTML, CSS and JavaScript, no build step
 ├── data/seed/            fictional CRM records and knowledge articles
 ├── evals/                eval cases, runner, latest reports
 ├── tests/                unit and API tests
-├── scripts/init_db.py    create tables and load seed data
+├── docs/HUBSPOT_SETUP.md connect the agent to a free HubSpot account
+├── scripts/              create tables and load seed data; run one helpdesk sync
 ├── Dockerfile, docker-compose.yml, docker/db/init.sql, render.yaml
 └── .github/workflows/ci.yml
 ```

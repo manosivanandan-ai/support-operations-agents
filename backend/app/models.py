@@ -18,6 +18,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    UniqueConstraint,
     func,
     text,
 )
@@ -157,3 +158,31 @@ class MockRefund(Base):
     # The same key always returns the same refund, so a retry can never refund twice.
     idempotency_key: Mapped[str] = mapped_column(String(100), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class HelpdeskLink(Base):
+    """Ties a support request to the helpdesk ticket it came from. The unique constraint
+    means a ticket can never be processed twice, even if two syncs run at once."""
+
+    __tablename__ = "helpdesk_links"
+    __table_args__ = (UniqueConstraint("provider", "ticket_id", name="uq_helpdesk_ticket"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    request_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("support_requests.id"), unique=True, index=True
+    )
+    provider: Mapped[str] = mapped_column(String(30))  # "hubspot"
+    ticket_id: Mapped[str] = mapped_column(String(100))
+    ticket_url: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class HelpdeskSyncState(Base):
+    """Where the last sync stopped, per helpdesk: tickets created after this are new."""
+
+    __tablename__ = "helpdesk_sync_state"
+
+    provider: Mapped[str] = mapped_column(String(30), primary_key=True)
+    cursor: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_result: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)

@@ -248,11 +248,11 @@ function buildStage(key, run) {
       return {
         state: detail.request.status === "needs_human" ? "stopped" : detail.request.status === "awaiting_approval" ? "waiting" : "done",
         what: [
-          `Final status: ${STATUS_LABEL[detail.request.status]}.`,
-          human ? `Reason: ${human.payload.reason}` : null,
+          el("p", {}, `Final status: ${STATUS_LABEL[detail.request.status]}.`),
+          human ? el("p", {}, `Reason: ${human.payload.reason}`) : null,
           triage && detail.request.status !== "needs_human"
             ? el("div", { class: "draft" }, triage.draft_reply)
-            : "No reply is drafted for the customer: a person takes it from here.",
+            : el("p", {}, "No reply is drafted for the customer: a person takes it from here."),
           el("ul", { class: "timeline" }, audit.map(timelineItem)),
         ],
         why: "During the pilot an agent reviews every reply before it is sent. Every stage above was read from this audit log, which compliance can open for any request.",

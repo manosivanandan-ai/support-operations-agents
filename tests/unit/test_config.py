@@ -28,3 +28,16 @@ def test_demo_mode_refuses_to_start_without_a_database_url(
 def test_demo_mode_starts_with_a_hosted_database() -> None:
     settings = Settings(demo_mode=True, database_url="postgres://u:p@db.example/app")
     assert settings.demo_mode
+
+
+def test_hubspot_needs_a_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HELPDESK", "hubspot")
+    monkeypatch.delenv("HUBSPOT_TOKEN", raising=False)
+    with pytest.raises(ValueError, match="HUBSPOT_TOKEN is not set"):
+        Settings(_env_file=None)
+
+
+def test_unknown_helpdesk_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HELPDESK", "zendesk")
+    with pytest.raises(ValueError, match="HELPDESK must be"):
+        Settings(_env_file=None)

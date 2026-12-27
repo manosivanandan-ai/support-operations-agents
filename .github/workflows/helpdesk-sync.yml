@@ -1,0 +1,33 @@
+# Pulls new helpdesk tickets into the live agent every 10 minutes.
+#
+# Free hosting sleeps when idle and free HubSpot has no webhooks, so a schedule calls the
+# agent's sync endpoint instead. Does nothing until both repository secrets are set:
+#   HELPDESK_SYNC_URL    the live app's address, for example https://your-app.onrender.com
+#   HELPDESK_SYNC_TOKEN  the same value as HELPDESK_SYNC_TOKEN in the app's settings
+# See docs/HUBSPOT_SETUP.md, step 5.
+name: Helpdesk sync
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call the sync endpoint
+        env:
+          SYNC_URL: ${{ secrets.HELPDESK_SYNC_URL }}
+          SYNC_TOKEN: ${{ secrets.HELPDESK_SYNC_TOKEN }}
+        run: |
+          if [ -z "$SYNC_URL" ] || [ -z "$SYNC_TOKEN" ]; then
+            echo "Helpdesk sync secrets are not set; skipping."
+            exit 0
+          fi
+          # The first call may wake a sleeping free instance, so allow a slow start.
+          curl --fail-with-body --silent --show-error --max-time 120 --retry 2 --retry-delay 20 \
+            --request POST --header "X-Sync-Token: $SYNC_TOKEN" "$SYNC_URL/helpdesk/sync"
